@@ -1,5 +1,23 @@
 # api
 
+## 1.6.1
+
+### Patch Changes
+
+- 55d5f12: Exige roles y permisos efectivos de Access para todas las funciones de Billing y rechaza el modo temporal basado sólo en iniciar sesión. Conserva los alcances por permiso y la lectura global independiente de los reintentos de webhooks.
+
+## 1.6.0
+
+### Minor Changes
+
+- 6dd84d9: Agrega un rol de solo lectura para los webhooks de todas las organizaciones y conserva la compatibilidad con las asignaciones existentes de Billing.
+
+## 1.5.0
+
+### Minor Changes
+
+- 811b07a: Expone el historial paginado de pagos registrados del consultorio mediante una consulta de integración acotada por organización y producto. Incluye todas las suscripciones, referencias PayPal e importes de reembolsos confirmados, sin ejecutar operaciones financieras ni cambiar el esquema.
+
 ## 1.4.1
 
 ### Patch Changes
