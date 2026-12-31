@@ -39,11 +39,7 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3015/api/v1', {signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
+      disable: true
 
   frontend:
     image: hemia-billing-frontend:${BILLING_IMAGE_TAG:-local}
@@ -66,7 +62,7 @@ services:
       - "${BILLING_BIND_ADDRESS:-127.0.0.1}:${BILLING_WEB_PORT:-5175}:5175"
     depends_on:
       backend:
-        condition: service_healthy
+        condition: service_started
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 128
@@ -78,8 +74,4 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:5175', {signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
+      disable: true

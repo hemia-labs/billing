@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { BillingQueueWakeup } from '../../../../apps/api/src/modules/webhooks/billing-queue-wakeup';
 import { LicenseWebhookDeliveryService } from '../../../../apps/api/src/modules/licenses/license-webhook-delivery.service';
 
 const oauth = {
@@ -81,6 +82,33 @@ function fixture(count = 1, config: Record<string, unknown> = {}) {
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
+
+describe('Automatic license delivery', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    ['false', 0],
+    ['true', 1],
+    [undefined, 1],
+  ] as const)(
+    'honors the delivery setting %s at startup and recovery',
+    (setting, calls) => {
+      const bootstrap = jest
+        .spyOn(BillingQueueWakeup.prototype, 'onApplicationBootstrap')
+        .mockImplementation(() => undefined);
+      const recover = jest
+        .spyOn(BillingQueueWakeup.prototype, 'recover')
+        .mockImplementation(() => undefined);
+      const { service } = fixture(1, {
+        BILLING_LICENSE_WEBHOOK_DELIVERY_ENABLED: setting,
+      });
+      service.onApplicationBootstrap();
+      service.recover();
+      expect(bootstrap).toHaveBeenCalledTimes(calls);
+      expect(recover).toHaveBeenCalledTimes(calls);
+    },
+  );
+});
 
 describe('Billing OAuth delivery to Balanz', () => {
   const originalFetch = global.fetch;

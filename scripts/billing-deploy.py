@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
 import urllib.request
 
 
@@ -125,12 +126,23 @@ def perform(root, bundle, operation, acknowledge_schema=False, backup_confirmed=
             "finally{if(d.isInitialized)await d.destroy()}})().catch(()=>{console.error('Billing database preflight failed');process.exit(1)})")
 
     def start(directory):
-        compose(directory, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120')
-        compose(directory, 'exec', '-T', 'backend', 'node', '-e',
-            "(async()=>{for(const u of ['http://backend:3015/api/v1','http://frontend:5175']){"
-            "const r=await fetch(u,{signal:AbortSignal.timeout(10000)});"
-            "if(!r.ok)throw Error('Billing internal probe failed: '+r.status)}})()"
-            ".catch(()=>{console.error('Billing internal probe failed');process.exit(1)})")
+        compose(directory, 'up', '-d', '--no-build')
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                compose(directory, 'exec', '-T', 'backend', 'node', '-e',
+                    # Older rollback images only expose the API greeting.
+                    "const api='http://backend:3015/api/v1';"
+                    "const ready=require('node:fs').existsSync('dist/src/database/database-readiness.controller.js');"
+                    "(async()=>{for(const u of [ready?api+'/health/ready':api,'http://frontend:5175']){"
+                    "const r=await fetch(u,{signal:AbortSignal.timeout(10000)});"
+                    "if(!r.ok)throw Error('Billing internal probe failed: '+r.status)}})()"
+                    ".catch(()=>{console.error('Billing internal probe failed');process.exit(1)})")
+                break
+            except subprocess.CalledProcessError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
         for path in ['/', '/api/v1']:
             request = urllib.request.Request(public_url + path, headers={
                 'User-Agent': 'Hemia-Billing-Deploy/1.0',

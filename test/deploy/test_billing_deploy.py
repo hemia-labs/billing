@@ -189,8 +189,43 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(environments[0]['BILLING_WEB_PORT'], '5175')
         self.assertLess(next(i for i,c in enumerate(self.commands) if 'pull' in c),
                         next(i for i,c in enumerate(self.commands) if 'up' in c))
-        self.assertTrue(any('--no-build' in c and '--wait' in c for c in self.commands))
+        self.assertTrue(any('--no-build' in c and '--wait' not in c for c in self.commands))
         self.assertFalse((self.root / 'current/production.env').exists())
+
+    def test_startup_probe_retries_until_apps_are_ready(self):
+        bundle = self.bundle('billing-v1.0.0')
+        attempts = 0
+
+        def starting(args, **kwargs):
+            nonlocal attempts
+            if 'exec' in args:
+                attempts += 1
+                if attempts == 1:
+                    raise subprocess.CalledProcessError(1, args)
+            return self.command(args, **kwargs)
+
+        with patch.object(deploy.subprocess, 'run', side_effect=starting), \
+             patch.object(deploy.urllib.request, 'urlopen', side_effect=self.response), \
+             patch.object(deploy.time, 'sleep') as sleep:
+            deploy.perform(self.root, bundle, 'deploy')
+        self.assertEqual(attempts, 2)
+        sleep.assert_called_once_with(2)
+        self.assertEqual((self.root / 'current').resolve().name, 'billing-v1.0.0')
+
+    def test_startup_probe_timeout_prevents_promotion(self):
+        bundle = self.bundle('billing-v1.0.0')
+
+        def unavailable(args, **kwargs):
+            if 'exec' in args:
+                raise subprocess.CalledProcessError(1, args)
+            return self.command(args, **kwargs)
+
+        with patch.object(deploy.subprocess, 'run', side_effect=unavailable), \
+             patch.object(deploy.time, 'monotonic', side_effect=[0, 121]):
+            with self.assertRaises(subprocess.CalledProcessError):
+                deploy.perform(self.root, bundle, 'deploy')
+        self.assertFalse((self.root / 'current').exists())
+        self.assertIn('"failed"', (self.root / 'history.jsonl').read_text())
 
     def test_public_frontend_fallback_cannot_masquerade_as_api(self):
         import io
