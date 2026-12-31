@@ -1,5 +1,12 @@
 # @hemia/payments
 
+## 0.13.0
+
+### Minor Changes
+
+- 06beef9: Añade `client.payments.list` para consultar el historial paginado de pagos de PayPal con importes, referencias y reembolsos confirmados.
+- 06beef9: Añade `paypalApproval` opcional a los intentos de contratación nueva para aprobar en la ventana del SDK PayPal la suscripción creada en servidor. Valida el identificador del proveedor, la configuración pública y su entorno; conserva el enlace de redirección y no acepta identificadores PayPal enviados por el consumidor.
+
 ## 0.12.0
 
 ### Minor Changes
