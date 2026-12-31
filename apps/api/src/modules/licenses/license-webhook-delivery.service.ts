@@ -41,13 +41,20 @@ export class LicenseWebhookDeliveryService
     );
   }
 
+  private isAutomaticDeliveryEnabled() {
+    return (
+      this.config.get<string>('BILLING_LICENSE_WEBHOOK_DELIVERY_ENABLED') !==
+      'false'
+    );
+  }
+
   onApplicationBootstrap() {
-    this.wakeup.onApplicationBootstrap();
+    if (this.isAutomaticDeliveryEnabled()) this.wakeup.onApplicationBootstrap();
   }
 
   @Cron('*/5 * * * *')
   recover(): void {
-    this.wakeup.recover();
+    if (this.isAutomaticDeliveryEnabled()) this.wakeup.recover();
   }
 
   async onApplicationShutdown(): Promise<void> {
