@@ -126,7 +126,7 @@ def perform(root, bundle, operation, acknowledge_schema=False, backup_confirmed=
             "finally{if(d.isInitialized)await d.destroy()}})().catch(()=>{console.error('Billing database preflight failed');process.exit(1)})")
 
     def start(directory):
-        compose(directory, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120')
+        compose(directory, 'up', '-d', '--no-build')
         deadline = time.monotonic() + 120
         while True:
             try:

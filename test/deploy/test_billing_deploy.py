@@ -189,7 +189,7 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(environments[0]['BILLING_WEB_PORT'], '5175')
         self.assertLess(next(i for i,c in enumerate(self.commands) if 'pull' in c),
                         next(i for i,c in enumerate(self.commands) if 'up' in c))
-        self.assertTrue(any('--no-build' in c and '--wait' in c for c in self.commands))
+        self.assertTrue(any('--no-build' in c and '--wait' not in c for c in self.commands))
         self.assertFalse((self.root / 'current/production.env').exists())
 
     def test_startup_probe_retries_until_apps_are_ready(self):

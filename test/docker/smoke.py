@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='billing-smoke-') as folder:
         preflight = "const d=require('./dist/data-source').AppDataSource;(async()=>{await d.initialize();if(!await d.showMigrations())throw Error('Expected pending migrations');await d.destroy()})().catch(()=>process.exit(1))"
         run('run', '--rm', '--no-deps', 'backend', 'node', '-e', preflight)
         run('run', '--rm', '--no-deps', 'backend', 'node', 'node_modules/typeorm/cli.js', 'migration:run', '-d', 'dist/data-source.js')
-        run('up', '-d', '--no-build', '--wait', '--wait-timeout', '120')
+        run('up', '-d', '--no-build')
         probe = "(async()=>{for(const [url,status] of [['http://backend:3015/api/v1',200],['http://backend:3015/api/v1/health/ready',200],['http://backend:3015/auth/session',401],['http://frontend:5175',200]]){const r=await fetch(url,{signal:AbortSignal.timeout(5000)});if(r.status!==status)throw Error(url+' '+r.status)}if(process.getuid()===0||process.env.SECRETS_ENABLED!=='false')throw Error('Unsafe runtime')})().catch(e=>{console.error(e.message);process.exit(1)})"
         deadline = time.monotonic() + 120
         while True:
