@@ -5,6 +5,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,8 +67,16 @@ with tempfile.TemporaryDirectory(prefix='billing-smoke-') as folder:
         run('run', '--rm', '--no-deps', 'backend', 'node', '-e', preflight)
         run('run', '--rm', '--no-deps', 'backend', 'node', 'node_modules/typeorm/cli.js', 'migration:run', '-d', 'dist/data-source.js')
         run('up', '-d', '--no-build', '--wait', '--wait-timeout', '120')
-        probe = "(async()=>{for(const [url,status] of [['http://backend:3015/api/v1',200],['http://backend:3015/auth/session',401],['http://frontend:5175',200]]){const r=await fetch(url,{signal:AbortSignal.timeout(5000)});if(r.status!==status)throw Error(url+' '+r.status)}if(process.getuid()===0||process.env.SECRETS_ENABLED!=='false')throw Error('Unsafe runtime')})().catch(e=>{console.error(e.message);process.exit(1)})"
-        run('exec', '-T', 'backend', 'node', '-e', probe)
+        probe = "(async()=>{for(const [url,status] of [['http://backend:3015/api/v1',200],['http://backend:3015/api/v1/health/ready',200],['http://backend:3015/auth/session',401],['http://frontend:5175',200]]){const r=await fetch(url,{signal:AbortSignal.timeout(5000)});if(r.status!==status)throw Error(url+' '+r.status)}if(process.getuid()===0||process.env.SECRETS_ENABLED!=='false')throw Error('Unsafe runtime')})().catch(e=>{console.error(e.message);process.exit(1)})"
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                run('exec', '-T', 'backend', 'node', '-e', probe)
+                break
+            except RuntimeError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
         print('PASS: production API and frontend boot without Vault; explicit migrations and anonymous session rejection verified', flush=True)
     except Exception:
         print(run('logs', '--tail', '40', 'backend').replace(password, '[REDACTED]'), flush=True)
